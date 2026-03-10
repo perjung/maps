@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />  
+  <title>경대 맵스 프로젝트</title>  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /> 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script> 
+  <style>
+    #map { height: 600px; }
+    input, select { margin: 5px; } 
+  </style>
+</head>
+<body>
+
+<h2> 경대 맵스 </h2>
+<input type="text" id="hashtagSearch" placeholder="#해시태그 검색" />
+<button onclick="filterMarkers()">검색</button>
+<button onclick="resetMarkers()">전체보기</button>
+<div id="map"></div>
+
+<script>
+const map = L.map('map').setView([35.89049, 128.61202], 15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+let currentMarkers = [];
+
+const savedMarkers = JSON.parse(localStorage.getItem('markers') || '[]');
+savedMarkers.forEach(m => addMarker(m));
+
+function addMarker(data) {
+    const icon = L.icon({
+      iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-${data.color}.png`,
+      iconSize: [25, 41],
+      iconAnchor: [12, 41],
+      popupAnchor: [1, -34],
+    });
+
+    
+  
+    const marker = L.marker([data.lat, data.lng], { icon }).addTo(map);
+    currentMarkers.push(marker);
+  
+    marker.bindPopup(() => {
+      const popupDiv = document.createElement("div");
+      popupDiv.innerHTML = `
+        <b>${data.title}</b><br>
+        <img src="${data.image}" width="100"><br>
+        <small>${data.hashtags}</small><br><br>
+        <pre>${data.contents}</pre>
+        <button class="edit-btn">✏️ 수정</button>
+        <button class="delete-btn">🗑️ 삭제</button>
+      `;
+  
+      setTimeout(() => {
+        popupDiv.querySelector(".edit-btn").onclick = () => editMarker(data);
+        popupDiv.querySelector(".delete-btn").onclick = () => deleteMarker(data);
+      }, 0);
+  
+      return popupDiv;
+    });
+  }
+
+function filterMarkers() {
+  const keyword = document.getElementById("hashtagSearch").value.trim().toLowerCase();
+  if (!keyword) return;
+
+  // 기존 마커들 지도에서 제거
+  currentMarkers.forEach(marker => map.removeLayer(marker));
+  currentMarkers = [];
+
+  const filtered = savedMarkers.filter(m => m.hashtags.toLowerCase().includes(keyword));
+  filtered.forEach(m => addMarker(m));
+}
+
+function resetMarkers() {
+  // 모든 마커 다시 그림
+  currentMarkers.forEach(marker => map.removeLayer(marker));
+  currentMarkers = [];
+
+  savedMarkers.forEach(m => addMarker(m));
+}
+  
+map.on('dblclick', function(e) {
+  const lat = e.latlng.lat.toFixed(5);
+  const lng = e.latlng.lng.toFixed(5);
+
+  const title = prompt("장소 이름 또는 설명:");
+  if (!title) return;
+
+  const hashtags = prompt("해시태그 입력 :") || "";
+  const image = prompt("사진 URL 입력 (없으면 엔터):") || "";
+  const color = prompt("마커 색깔 선택 (red, blue, green, orange):", "blue");
+  const contents = prompt("내용 입력 (없으면 엔터):") || "";
+
+  const data = { lat, lng, title, hashtags, image, color, contents };
+  savedMarkers.push(data);
+  localStorage.setItem("markers", JSON.stringify(savedMarkers));
+  addMarker(data);
+});
+
+
+
+const popupContent = `
+<b>${data.title}</b><br>
+<img src="${data.image}" width="100"><br>
+<small>${data.hashtags}</small><br><br>
+<pre>${data.contents}</pre>
+<button onclick="editMarker(${index})">✏️ 수정</button>
+<button onclick="deleteMarker(${index})">🗑️ 삭제</button>
+`;
+
+function editMarker(data) {
+    const newTitle = prompt("수정할 제목", data.title);
+    const newHashtags = prompt("수정할 해시태그", data.hashtags);
+    const newImage = prompt("수정할 이미지 URL", data.image);
+    const newColor = prompt("수정할 색상(red, blue, green, orange)", data.color);
+    const newContents = prompt("수정할 내용", data.contents);
+  
+    // 마커 배열에서 해당 객체 찾아서 수정
+    const index = savedMarkers.findIndex(m =>
+      m.lat === data.lat && m.lng === data.lng && m.title === data.title
+    );
+  
+    if (index !== -1) {
+      savedMarkers[index] = {
+        ...data,
+        title: newTitle,
+        hashtags: newHashtags,
+        image: newImage,
+        color: newColor,
+        contents: newContents
+      };
+      localStorage.setItem("markers", JSON.stringify(savedMarkers));
+      location.reload();
+    }
+  }
+  
+  function deleteMarker(data) {
+    if (!confirm("정말 삭제할까요?")) return;
+  
+    const index = savedMarkers.findIndex(m =>
+      m.lat === data.lat && m.lng === data.lng && m.title === data.title
+    );
+  
+    if (index !== -1) {
+      savedMarkers.splice(index, 1);
+      localStorage.setItem("markers", JSON.stringify(savedMarkers));
+      location.reload();
+    }
+  }
+  
+  
+</script>
+
+</body>
+</html>
+
